@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水果消消乐</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f8ff;
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        #score-board {
+            font-size: 24px;
+            font-weight: bold;
+            color: #ff4500;
+            margin-bottom: 20px;
+        }
+
+        #game-board {
+            display: grid;
+            grid-template-columns: repeat(8, 50px);
+            grid-template-rows: repeat(8, 50px);
+            gap: 2px;
+            background-color: #8b4513;
+            padding: 5px;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .cell {
+            width: 50px;
+            height: 50px;
+            background-color: #fff8dc;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 35px;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        .cell:hover {
+            background-color: #ffe4b5;
+        }
+
+        .selected {
+            transform: scale(1.1);
+            background-color: #ffd700;
+            box-shadow: 0 0 10px #ffd700;
+        }
+
+        .fade-out {
+            transform: scale(0);
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🍎 水果消消乐 🍇</h1>
+    <div id="score-board">分数: <span id="score">0</span></div>
+    <div id="game-board"></div>
+
+    <script>
+        const width = 8;
+        const boardElement = document.getElementById('game-board');
+        const scoreElement = document.getElementById('score');
+        
+        // 使用 emoji 作为游戏元素
+        const candies = ['🍎', '🍌', '🍇', '🍉', '🥝', '🫐'];
+        
+        let board = [];
+        let score = 0;
+        let selectedCell = null;
+        let isProcessing = false; // 防止在消除动画时玩家点击
+
+        // 初始化游戏棋盘
+        function createBoard() {
+            for (let r = 0; r < width; r++) {
+                let row = [];
+                for (let c = 0; c < width; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    
+                    // 随机生成水果
+                    let randomCandy = candies[Math.floor(Math.random() * candies.length)];
+                    cell.innerHTML = randomCandy;
+                    
+                    cell.addEventListener('click', handleCellClick);
+                    boardElement.appendChild(cell);
+                    row.push(cell);
+                }
+                board.push(row);
+            }
+            // 清除初始状态下的连线
+            setTimeout(processMatches, 500);
+        }
+
+        // 处理点击事件
+        function handleCellClick(e) {
+            if (isProcessing) return;
+
+            const clickedCell = e.target;
+            
+            // 如果没有选中的格子，选中当前格子
+            if (!selectedCell) {
+                selectedCell = clickedCell;
+                selectedCell.classList.add('selected');
+                return;
+            }
+
+            // 如果点击的是已经选中的格子，取消选中
+            if (selectedCell === clickedCell) {
+                selectedCell.classList.remove('selected');
+                selectedCell = null;
+                return;
+            }
+
+            // 获取坐标
+            const r1 = parseInt(selectedCell.dataset.row);
+            const c1 = parseInt(selectedCell.dataset.col);
+            const r2 = parseInt(clickedCell.dataset.row);
+            const c2 = parseInt(clickedCell.dataset.col);
+
+            // 检查是否相邻
+            const isAdjacent = Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+
+            if (isAdjacent) {
+                swap(selectedCell, clickedCell);
+            } else {
+                // 如果不相邻，更换选中目标
+                selectedCell.classList.remove('selected');
+                selectedCell = clickedCell;
+                selectedCell.classList.add('selected');
+            }
+        }
+
+        // 交换两个格子的内容
+        function swap(cell1, cell2) {
+            isProcessing = true;
+            cell1.classList.remove('selected');
+            
+            const temp = cell1.innerHTML;
+            cell1.innerHTML = cell2.innerHTML;
+            cell2.innerHTML = temp;
+
+            selectedCell = null;
+
+            // 检查是否有消除
+            setTimeout(() => {
+                const matches = checkMatches();
+                if (matches.length > 0) {
+                    processMatches();
+                } else {
+                    // 如果没有消除，换回来（非法移动）
+                    const tempBack = cell1.innerHTML;
+                    cell1.innerHTML = cell2.innerHTML;
+                    cell2.innerHTML = tempBack;
+                    isProcessing = false;
+                }
+            }, 300);
+        }
+
+        // 查找所有相连的 3 个或以上
+        function checkMatches() {
+            let matched = new Set();
+
+            // 检查行
+            for (let r = 0; r < width; r++) {
+                for (let c = 0; c < width - 2; c++) {
+                    let candy1 = board[r][c].innerHTML;
+                    let candy2 = board[r][c+1].innerHTML;
+                    let candy3 = board[r][c+2].innerHTML;
+                    
+                    if (candy1 !== '' && candy1 === candy2 && candy2 === candy3) {
+                        matched.add(board[r][c]);
+                        matched.add(board[r][c+1]);
+                        matched.add(board[r][c+2]);
+                    }
+                }
+            }
+
+            // 检查列
+            for (let c = 0; c < width; c++) {
+                for (let r = 0; r < width - 2; r++) {
+                    let candy1 = board[r][c].innerHTML;
+                    let candy2 = board[r+1][c].innerHTML;
+                    let candy3 = board[r+2][c].innerHTML;
+                    
+                    if (candy1 !== '' && candy1 === candy2 && candy2 === candy3) {
+                        matched.add(board[r][c]);
+                        matched.add(board[r+1][c]);
+                        matched.add(board[r+2][c]);
+                    }
+                }
+            }
+
+            return Array.from(matched);
+        }
+
+        // 处理消除和掉落
+        function processMatches() {
+            isProcessing = true;
+            const matches = checkMatches();
+            
+            if (matches.length === 0) {
+                isProcessing = false;
+                return;
+            }
+
+            // 1. 消除水果并加分
+            matches.forEach(cell => {
+                cell.classList.add('fade-out');
+                setTimeout(() => {
+                    cell.innerHTML = '';
+                    cell.classList.remove('fade-out');
+                }, 200);
+            });
+            
+            score += matches.length * 10;
+            scoreElement.innerText = score;
+
+            // 2. 水果掉落与补充新水果
+            setTimeout(() => {
+                applyGravity();
+                // 递归检查是否触发了连击
+                setTimeout(processMatches, 400); 
+            }, 300);
+        }
+
+        // 实现重力（上面水果掉下来，顶部生成新的）
+        function applyGravity() {
+            for (let c = 0; c < width; c++) {
+                // 从底部向上遍历每一列
+                for (let r = width - 1; r >= 0; r--) {
+                    if (board[r][c].innerHTML === '') {
+                        // 往上找一个有水果的格子
+                        let foundRow = -1;
+                        for (let k = r - 1; k >= 0; k--) {
+                            if (board[k][c].innerHTML !== '') {
+                                foundRow = k;
+                                break;
+                            }
+                        }
+                        
+                        if (foundRow !== -1) {
+                            // 把上面的水果拉下来
+                            board[r][c].innerHTML = board[foundRow][c].innerHTML;
+                            board[foundRow][c].innerHTML = '';
+                        } else {
+                            // 上面没有水果了，生成新的
+                            board[r][c].innerHTML = candies[Math.floor(Math.random() * candies.length)];
+                        }
+                    }
+                }
+            }
+        }
+
+        // 启动游戏
+        createBoard();
+
+    </script>
+</body>
+</html>
